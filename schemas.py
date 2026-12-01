@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -8,7 +8,7 @@ class TaskBase(BaseModel):
     title: str = Field(..., min_length=3, max_length=100, description="Название задачи")
     description: Optional[str] = Field(None, max_length=500, description="Описание задачи")
     is_important: bool = Field(..., description="Важность задачи")
-    is_urgent: bool = Field(..., description="Срочность задачи")
+    deadline_at: date = Field(..., description="Плановый дедлайн задачи")
 
 
 class TaskCreate(TaskBase):
@@ -19,10 +19,10 @@ class TaskUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=3, max_length=100, description="Новое название задачи")
     description: Optional[str] = Field(None, max_length=500, description="Новое описание")
     is_important: Optional[bool] = Field(None, description="Новая важность")
-    is_urgent: Optional[bool] = Field(None, description="Новая срочность")
+    deadline_at: Optional[date] = Field(None, description="Новый дедлайн")
     completed: Optional[bool] = Field(None, description="Статус выполнения")
 
-    @field_validator("title", "is_important", "is_urgent", "completed")
+    @field_validator("title", "is_important", "deadline_at", "completed")
     @classmethod
     def reject_null(cls, value):
         if value is None:
@@ -33,8 +33,21 @@ class TaskUpdate(BaseModel):
 class TaskResponse(TaskBase):
     model_config = ConfigDict(from_attributes=True)
 
+    deadline_at: Optional[date] = None
+    days_left: Optional[int] = None
+    is_urgent: bool
+
     id: int = Field(..., description="Уникальный идентификатор задачи", examples=[1])
     quadrant: str = Field(..., description="Квадрант матрицы Эйзенхауэра (Q1, Q2, Q3, Q4)", examples=["Q1"])
     completed: bool = Field(False, description="Статус выполнения задачи")
     created_at: datetime = Field(..., description="Дата и время создания задачи")
     completed_at: Optional[datetime] = Field(None, description="Дата и время завершения задачи")
+
+
+class DeadlineStats(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    description: Optional[str]
+    created_at: datetime
+    days_left: Optional[int]
