@@ -6,17 +6,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import engine, get_async_session, init_db
 from routers import stats, tasks
+from scheduler import start_scheduler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("Запуск приложения... Инициализация базы данных...")
     await init_db()
+    scheduler = start_scheduler()
     print("Приложение готово к работе!")
     try:
         yield
     finally:
         print("Остановка приложения...")
+        scheduler.shutdown(wait=True)
         await engine.dispose()
 
 

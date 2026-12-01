@@ -8,7 +8,7 @@ class TaskBase(BaseModel):
     title: str = Field(..., min_length=3, max_length=100, description="Название задачи")
     description: Optional[str] = Field(None, max_length=500, description="Описание задачи")
     is_important: bool = Field(..., description="Важность задачи")
-    deadline_at: date = Field(..., description="Плановый дедлайн задачи")
+    deadline_at: Optional[date] = Field(None, description="Плановый дедлайн задачи")
 
 
 class TaskCreate(TaskBase):
@@ -22,7 +22,7 @@ class TaskUpdate(BaseModel):
     deadline_at: Optional[date] = Field(None, description="Новый дедлайн")
     completed: Optional[bool] = Field(None, description="Статус выполнения")
 
-    @field_validator("title", "is_important", "deadline_at", "completed")
+    @field_validator("title", "is_important", "completed")
     @classmethod
     def reject_null(cls, value):
         if value is None:
@@ -36,6 +36,7 @@ class TaskResponse(TaskBase):
     deadline_at: Optional[date] = None
     days_left: Optional[int] = None
     is_urgent: bool
+    status_message: str
 
     id: int = Field(..., description="Уникальный идентификатор задачи", examples=[1])
     quadrant: str = Field(..., description="Квадрант матрицы Эйзенхауэра (Q1, Q2, Q3, Q4)", examples=["Q1"])
@@ -51,3 +52,10 @@ class DeadlineStats(BaseModel):
     description: Optional[str]
     created_at: datetime
     days_left: Optional[int]
+
+
+class TimingStatsResponse(BaseModel):
+    completed_on_time: int = Field(..., description="Завершены в срок")
+    completed_late: int = Field(..., description="Завершены с нарушением срока")
+    on_plan_pending: int = Field(..., description="Невыполненные задачи в пределах срока")
+    overtime_pending: int = Field(..., description="Просроченные невыполненные задачи")

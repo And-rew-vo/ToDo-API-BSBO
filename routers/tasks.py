@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
@@ -39,6 +39,11 @@ async def get_tasks_by_status(status: str, db: AsyncSession = Depends(get_async_
     return (await db.scalars(select(Task).where(Task.completed == (status == "completed")).order_by(Task.id))).all()
 
 
+@router.get("/today", response_model=list[TaskResponse])
+async def get_tasks_due_today(db: AsyncSession = Depends(get_async_session)):
+    return (await db.scalars(select(Task).where(Task.deadline_at == date.today()).order_by(Task.id))).all()
+
+
 @router.get("/{task_id}", response_model=TaskResponse)
 async def get_task_by_id(task_id: int, db: AsyncSession = Depends(get_async_session)):
     task = await db.get(Task, task_id)
@@ -50,6 +55,7 @@ async def get_task_by_id(task_id: int, db: AsyncSession = Depends(get_async_sess
 @router.post("/", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
 async def create_task(task: TaskCreate, db: AsyncSession = Depends(get_async_session)):
     new_task = Task(**task.model_dump(), completed=False)
+    new_task._is_urgent = new_task.is_urgent
     new_task._quadrant = new_task.quadrant
     db.add(new_task)
     await db.commit()
@@ -63,6 +69,7 @@ async def update_task(task_id: int, task_update: TaskUpdate, db: AsyncSession = 
     update_data = task_update.model_dump(exclude_unset=True)
     for field, value in update_data.items():
         setattr(task, field, value)
+    task._is_urgent = task.is_urgent
     task._quadrant = task.quadrant
     if "completed" in update_data:
         task.completed_at = datetime.now() if task.completed else None

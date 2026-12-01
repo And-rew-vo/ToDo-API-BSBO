@@ -1,25 +1,45 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import Date, and_, case, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_async_session
 from models import Task
-from schemas import DeadlineStats
+from schemas import DeadlineStats, TimingStatsResponse
 
 router = APIRouter(prefix="/stats", tags=["statistics"])
 
 
 @router.get("/", response_model=dict)
 async def get_tasks_stats(db: AsyncSession = Depends(get_async_session)):
-    tasks = (await db.scalars(select(Task))).all()
-    by_quadrant = {quadrant: 0 for quadrant in ["Q1", "Q2", "Q3", "Q4"]}
-    by_status = {"completed": 0, "pending": 0}
-    for task in tasks:
-        by_quadrant[task.quadrant] += 1
-        by_status["completed" if task.completed else "pending"] += 1
-    return {"total_tasks": len(tasks), "by_quadrant": by_quadrant, "by_status": by_status}
+    statement = select(
+        func.count(Task.id).label("total"),
+        *(func.count(case((Task.quadrant == q, 1))).label(q) for q in ["Q1", "Q2", "Q3", "Q4"]),
+        func.count(case((Task.completed.is_(True), 1))).label("completed"),
+        func.count(case((Task.completed.is_(False), 1))).label("pending"),
+    )
+    row = (await db.execute(statement)).mappings().one()
+    return {
+        "total_tasks": row["total"],
+        "by_quadrant": {q: row[q] for q in ["Q1", "Q2", "Q3", "Q4"]},
+        "by_status": {s: row[s] for s in ["completed", "pending"]},
+    }
 
 
 @router.get("/deadlines", response_model=list[DeadlineStats])
 async def get_deadline_stats(db: AsyncSession = Depends(get_async_session)):
     return (await db.scalars(select(Task).where(Task.completed.is_(False)).order_by(Task.deadline_at.asc().nulls_last(), Task.id))).all()
+
+
+@router.get("/timing", response_model=TimingStatsResponse)
+async def get_timing_stats(db: AsyncSession = Depends(get_async_session)):
+    completed_date = cast(Task.completed_at, Date)
+    conditions = {
+        "completed_on_time": and_(Task.completed.is_(True), completed_date <= Task.deadline_at),
+        "completed_late": and_(Task.completed.is_(True), completed_date > Task.deadline_at),
+        "on_plan_pending": and_(Task.completed.is_(False), Task.deadline_at >= date.today()),
+        "overtime_pending": and_(Task.completed.is_(False), Task.deadline_at < date.today()),
+    }
+    statement = select(*(func.count(case((condition, 1))).label(name) for name, condition in conditions.items()))
+    return (await db.execute(statement)).mappings().one()
