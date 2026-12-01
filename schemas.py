@@ -37,6 +37,7 @@ class TaskResponse(TaskBase):
     days_left: Optional[int] = None
     is_urgent: bool
     status_message: str
+    user_id: int
 
     id: int = Field(..., description="Уникальный идентификатор задачи", examples=[1])
     quadrant: str = Field(..., description="Квадрант матрицы Эйзенхауэра (Q1, Q2, Q3, Q4)", examples=["Q1"])

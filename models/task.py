@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, String, Text, case, and_
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, case, and_
+from sqlalchemy.orm import relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.sql import func
 
@@ -21,6 +22,8 @@ class Task(Base):
     completed = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=False), server_default=func.now(), nullable=False)
     completed_at = Column(DateTime(timezone=False), nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner = relationship("User", back_populates="tasks")
 
     @hybrid_property
     def is_urgent(self):
@@ -63,6 +66,7 @@ class Task(Base):
     def to_dict(self) -> dict:
         return {
             "id": self.id,
+            "user_id": self.user_id,
             "title": self.title,
             "description": self.description,
             "is_important": self.is_important,
